@@ -1,6 +1,7 @@
 import { LONDON_TZ, flightTime } from "@/lib/datetime";
 import { formatDeci, formatDuration } from "@/lib/flight-times";
 import { voidFlightEntry } from "./flight-actions";
+import { FlightForm, type Fields } from "./FlightForm";
 
 export type FlightRow = {
   id: string;
@@ -26,6 +27,8 @@ export type FlightRow = {
   // The check limit ("next check at N hours") that applied when this was logged.
   check_limit_hours: number | null;
   defects: string | null;
+  // The entry this one corrects (see correct_flight_entry), if any.
+  corrects_id: string | null;
   voided_at: string | null;
   void_reason: string | null;
 };
@@ -55,6 +58,8 @@ export function FlightEntryCard({
   loggedBy,
   fromName = null,
   toName = null,
+  correctedFrom = null,
+  correct = null,
 }: {
   entry: FlightRow;
   groupSlug: string;
@@ -65,6 +70,16 @@ export function FlightEntryCard({
   // The airfields' names, when the codes are in the airfield list (UK and Europe).
   fromName?: string | null;
   toName?: string | null;
+  // This entry corrects an earlier one: what that one said, folded away.
+  correctedFrom?: string | null;
+  // The viewer may correct this entry: what the correction form needs.
+  correct?: {
+    groupId: string;
+    defaultDate: string;
+    members: { user_id: string; display_name: string | null }[];
+    myUserId: string;
+    initial: Fields;
+  } | null;
 }) {
   const voided = Boolean(entry.voided_at);
   return (
@@ -129,6 +144,24 @@ export function FlightEntryCard({
       )}
 
       {voided && <p className="text-xs text-zinc-600">Voided: {entry.void_reason}</p>}
+
+      {correctedFrom && (
+        <details className="text-xs text-zinc-500">
+          <summary className="w-fit underline underline-offset-4">Corrected entry</summary>
+          <p className="mt-1 whitespace-pre-wrap">{correctedFrom}</p>
+        </details>
+      )}
+
+      {correct && !voided && (
+        <FlightForm
+          groupId={correct.groupId}
+          groupSlug={groupSlug}
+          defaultDate={correct.defaultDate}
+          members={correct.members}
+          myUserId={correct.myUserId}
+          correction={{ entryId: entry.id, initial: correct.initial, timesUtc: entry.times_utc }}
+        />
+      )}
 
       {isAdmin && !voided && (
         <details className="text-xs text-zinc-600">

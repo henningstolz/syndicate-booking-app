@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { AirfieldInput } from "./AirfieldInput";
-import { addFlightEntry, type FlightActionState } from "./flight-actions";
+import { addFlightEntry, correctFlightEntry, type FlightActionState } from "./flight-actions";
 import {
   flightDurations,
   formatDeci,
@@ -17,7 +17,7 @@ const labelClass = "flex flex-col gap-1 text-xs text-zinc-600";
 
 type MemberOption = { user_id: string; display_name: string | null };
 
-type Fields = {
+export type Fields = {
   date: string;
   from: string;
   to: string;
@@ -43,12 +43,16 @@ export function FlightForm({
   defaultDate,
   members,
   myUserId,
+  correction,
 }: {
   groupId: string;
   groupSlug: string;
   defaultDate: string;
   members: MemberOption[];
   myUserId: string;
+  // Correcting an existing entry: the form opens with its details, and saving voids it ("Corrected") and saves
+  // the corrected entry in its place.
+  correction?: { entryId: string; initial: Fields; timesUtc: boolean };
 }) {
   const blank: Fields = {
     date: defaultDate,
@@ -68,10 +72,11 @@ export function FlightForm({
   };
 
   const [open, setOpen] = useState(false);
-  const [fields, setFields] = useState<Fields>(blank);
+  const [fields, setFields] = useState<Fields>(correction?.initial ?? blank);
   // UK local time is the default; UTC is for a flight abroad and goes back to UK local after each saved entry.
-  const [timesUtc, setTimesUtc] = useState(false);
-  const [state, action, pending] = useActionState(addFlightEntry, initialState);
+  // A correction opens the way the entry was typed.
+  const [timesUtc, setTimesUtc] = useState(correction?.timesUtc ?? false);
+  const [state, action, pending] = useActionState(correction ? correctFlightEntry : addFlightEntry, initialState);
 
   // Close and clear after a successful save, in the render itself rather than
   // an effect (the same pattern as the booking form). The fields are kept as
@@ -81,9 +86,27 @@ export function FlightForm({
     setHandledState(state);
     if (state.success && open) {
       setOpen(false);
-      setFields({ ...blank, from: fields.from, to: fields.to });
-      setTimesUtc(false);
+      if (!correction) {
+        setFields({ ...blank, from: fields.from, to: fields.to });
+        setTimesUtc(false);
+      }
     }
+  }
+
+  if (!open && correction) {
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          setFields(correction.initial);
+          setTimesUtc(correction.timesUtc);
+          setOpen(true);
+        }}
+        className="text-xs text-zinc-500 underline underline-offset-4 hover:text-zinc-800"
+      >
+        Correct this entry
+      </button>
+    );
   }
 
   if (!open) {
@@ -125,6 +148,16 @@ export function FlightForm({
     >
       <input type="hidden" name="groupId" value={groupId} />
       <input type="hidden" name="groupSlug" value={groupSlug} />
+      {correction && (
+        <>
+          <input type="hidden" name="entryId" value={correction.entryId} />
+          <p className="text-sm font-medium text-zinc-800">Correct this entry</p>
+          <p className="text-xs text-zinc-500">
+            Change what is wrong and save. The entry as it is now stays in the log, marked as corrected, and the
+            totals follow the corrected one.
+          </p>
+        </>
+      )}
 
       <input type="hidden" name="timesUtc" value={timesUtc ? "1" : "0"} />
       <div className="flex flex-col gap-1">
@@ -374,7 +407,7 @@ export function FlightForm({
           disabled={pending}
           className="rounded-full bg-zinc-900 px-4 py-1.5 text-sm font-medium text-white disabled:opacity-50"
         >
-          {pending ? "Saving…" : "Add entry"}
+          {pending ? "Saving…" : correction ? "Save correction" : "Add entry"}
         </button>
         <button
           type="button"

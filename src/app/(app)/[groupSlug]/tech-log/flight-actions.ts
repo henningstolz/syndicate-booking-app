@@ -40,10 +40,14 @@ function numberOrNull(raw: string): number | null {
   return Number.isNaN(value) ? null : value;
 }
 
-export async function addFlightEntry(
-  _prevState: FlightActionState,
-  formData: FormData,
-): Promise<FlightActionState> {
+// What the flight form sent, checked and turned into the database's inputs (shared by adding and correcting).
+type FlightInputs = {
+  groupId: string;
+  groupSlug: string;
+  params: Record<string, unknown>;
+};
+
+function readFlightForm(formData: FormData): FlightInputs | { error: string } {
   const groupId = text(formData, "groupId");
   const groupSlug = text(formData, "groupSlug");
   const date = text(formData, "date");
@@ -71,6 +75,42 @@ export async function addFlightEntry(
   const captain = text(formData, "captain");
   const captainId = captain.startsWith("member:") ? captain.slice(7) : null;
 
+  return {
+    groupId,
+    groupSlug,
+    params: {
+      p_from: text(formData, "from"),
+      p_to: text(formData, "to"),
+      p_category: text(formData, "category"),
+      p_captain_id: captainId,
+      p_captain_name: captainId ? null : text(formData, "guestName"),
+      p_fuel_left: numberOrNull(text(formData, "fuelLeft")),
+      p_fuel_right: numberOrNull(text(formData, "fuelRight")),
+      p_oil: numberOrNull(text(formData, "oil")),
+      p_brakes_off: brakesOff,
+      p_airborne: airborne,
+      p_landed: landed,
+      p_brakes_on: brakesOn,
+      p_defects: text(formData, "defects"),
+      p_times_utc: timesUtc,
+    },
+  };
+}
+
+function revalidateLog(groupSlug: string) {
+  revalidatePath(`/${groupSlug}/tech-log`);
+  revalidatePath(`/${groupSlug}/aircraft`);
+  revalidatePath(`/${groupSlug}/costs`);
+  revalidatePath(`/${groupSlug}`);
+}
+
+export async function addFlightEntry(
+  _prevState: FlightActionState,
+  formData: FormData,
+): Promise<FlightActionState> {
+  const input = readFlightForm(formData);
+  if ("error" in input) return { error: input.error };
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -79,25 +119,12 @@ export async function addFlightEntry(
     redirect("/login");
   }
 
-  const readOnly = await assertCanWrite(supabase, groupId);
+  const readOnly = await assertCanWrite(supabase, input.groupId);
   if (readOnly) return readOnly;
 
   const { data, error } = await supabase.rpc("add_flight_entry", {
-    p_group_id: groupId,
-    p_from: text(formData, "from"),
-    p_to: text(formData, "to"),
-    p_category: text(formData, "category"),
-    p_captain_id: captainId,
-    p_captain_name: captainId ? null : text(formData, "guestName"),
-    p_fuel_left: numberOrNull(text(formData, "fuelLeft")),
-    p_fuel_right: numberOrNull(text(formData, "fuelRight")),
-    p_oil: numberOrNull(text(formData, "oil")),
-    p_brakes_off: brakesOff,
-    p_airborne: airborne,
-    p_landed: landed,
-    p_brakes_on: brakesOn,
-    p_defects: text(formData, "defects"),
-    p_times_utc: timesUtc,
+    p_group_id: input.groupId,
+    ...input.params,
   });
 
   const result = (data as { result?: string } | null)?.result;
@@ -108,12 +135,56 @@ export async function addFlightEntry(
     return { error: ADD_ERRORS[result] ?? "Could not save the entry." };
   }
 
-  revalidatePath(`/${groupSlug}/tech-log`);
-  revalidatePath(`/${groupSlug}/aircraft`);
-  revalidatePath(`/${groupSlug}`);
+  revalidateLog(input.groupSlug);
   await flushSoon();
   return { success: true };
 }
+
+// Correct an entry: the database voids it ("Corrected") and saves the corrected one, linked to it, in one step.
+// Allowed for admins and for the member who logged or captained the entry (the database checks).
+export async function correctFlightEntry(
+  _prevState: FlightActionState,
+  formData: FormData,
+): Promise<FlightActionState> {
+  const entryId = text(formData, "entryId");
+  const input = readFlightForm(formData);
+  if ("error" in input) return { error: input.error };
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    redirect("/login");
+  }
+
+  const readOnly = await assertCanWrite(supabase, input.groupId);
+  if (readOnly) return readOnly;
+
+  const { data, error } = await supabase.rpc("correct_flight_entry", {
+    p_entry_id: entryId,
+    ...input.params,
+  });
+
+  const result = (data as { result?: string } | null)?.result;
+  if (error || !result) {
+    return { error: "Could not save the correction. Please try again." };
+  }
+  if (result !== "ok") {
+    return { error: CORRECT_ERRORS[result] ?? ADD_ERRORS[result] ?? "Could not save the correction." };
+  }
+
+  revalidateLog(input.groupSlug);
+  await flushSoon();
+  return { success: true };
+}
+
+const CORRECT_ERRORS: Record<string, string> = {
+  not_allowed: "Only an admin, or whoever logged or captained this flight, can correct it.",
+  not_found: "That entry isn't in the log any more. Please reload the page.",
+  already_voided: "This entry has already been corrected or voided. Please reload the page and correct its latest version.",
+  demo: "This is a demo, so entries can't be corrected. Create your own group to try it.",
+};
 
 // Admin: take an entry out of the totals, with a reason. It stays in the log,
 // marked void. Ends by redirecting back with a short notice code.

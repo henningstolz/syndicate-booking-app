@@ -2,13 +2,13 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getGroupBySlug } from "@/lib/groups";
 import { memberColor } from "@/lib/member-colors";
-import { LONDON_TZ, londonDateKey } from "@/lib/datetime";
+import { LONDON_TZ, flightTime, londonDateKey } from "@/lib/datetime";
 import { hoursStatus } from "@/lib/aircraft-status";
 import { formatMonthKey, monthKeysDescending } from "@/lib/flight-times";
 import { FlightEntryCard, type FlightRow } from "./FlightEntryCard";
 import { airfieldName } from "@/lib/airfields-server";
 import { PdfMonthForm } from "./PdfMonthForm";
-import { FlightForm } from "./FlightForm";
+import { FlightForm, type Fields } from "./FlightForm";
 
 type MemberRow = {
   user_id: string;
@@ -96,7 +96,7 @@ export default async function TechLogPage({
   const { data: flights } = await supabase
     .from("flight_entries")
     .select(
-      "id, from_place, to_place, flight_category, captain_id, captain_name, created_by, fuel_left_usg, fuel_right_usg, oil_qt, brakes_off, airborne, landed, brakes_on, times_utc, block_minutes, flight_minutes, block_deci, flight_deci, check_limit_hours, defects, voided_at, void_reason",
+      "id, from_place, to_place, flight_category, captain_id, captain_name, created_by, fuel_left_usg, fuel_right_usg, oil_qt, brakes_off, airborne, landed, brakes_on, times_utc, block_minutes, flight_minutes, block_deci, flight_deci, check_limit_hours, defects, corrects_id, voided_at, void_reason",
     )
     .eq("group_id", group.id)
     .order("brakes_off", { ascending: false })
@@ -104,6 +104,65 @@ export default async function TechLogPage({
     .returns<FlightRow[]>();
 
   const entries = flights ?? [];
+
+  // Corrections: an entry that was corrected is folded away under the entry that replaced it, and the replacing
+  // entry says what the earlier one was (it may be outside the loaded window, so it is looked up).
+  type Earlier = Pick<FlightRow, "id" | "brakes_off" | "airborne" | "landed" | "brakes_on" | "from_place" | "to_place" | "captain_id" | "captain_name" | "created_by" | "times_utc" | "flight_deci" | "voided_at"> & { voided_by: string | null };
+  const loadedIds = entries.map((e) => e.id);
+  const earlierIds = entries.flatMap((e) => (e.corrects_id ? [e.corrects_id] : []));
+  const [{ data: replacing }, { data: earlierRows }] = await Promise.all([
+    loadedIds.length > 0
+      ? supabase.from("flight_entries").select("corrects_id").eq("group_id", group.id).in("corrects_id", loadedIds).returns<{ corrects_id: string }[]>()
+      : Promise.resolve({ data: [] as { corrects_id: string }[] }),
+    earlierIds.length > 0
+      ? supabase
+          .from("flight_entries")
+          .select("id, brakes_off, airborne, landed, brakes_on, from_place, to_place, captain_id, captain_name, created_by, times_utc, flight_deci, voided_at, voided_by")
+          .eq("group_id", group.id)
+          .in("id", earlierIds)
+          .returns<Earlier[]>()
+      : Promise.resolve({ data: [] as Earlier[] }),
+  ]);
+  const correctedIds = new Set((replacing ?? []).map((r) => r.corrects_id));
+  const earlierById = new Map((earlierRows ?? []).map((r) => [r.id, r]));
+  const earlierText = (id: string | null) => {
+    const e = id ? earlierById.get(id) : undefined;
+    if (!e) return null;
+    const day = new Intl.DateTimeFormat("en-GB", { timeZone: e.times_utc ? "UTC" : LONDON_TZ, weekday: "short", day: "numeric", month: "short" }).format(new Date(e.brakes_off));
+    const times = `Off ${flightTime(e.brakes_off, e.times_utc)} · Up ${flightTime(e.airborne, e.times_utc)} · Down ${flightTime(e.landed, e.times_utc)} · On ${flightTime(e.brakes_on, e.times_utc)}${e.times_utc ? " UTC" : ""}`;
+    const when = e.voided_at ? new Intl.DateTimeFormat("en-GB", { timeZone: LONDON_TZ, day: "numeric", month: "short" }).format(new Date(e.voided_at)) : "";
+    return `Before the correction: ${day} · ${e.from_place} → ${e.to_place} · ${e.captain_name}\n${times} · ${Number(e.flight_deci).toFixed(1)} h\nLogged by ${memberName(e.created_by)}${e.voided_by ? `, corrected by ${memberName(e.voided_by)}` : ""}${when ? ` on ${when}` : ""}.`;
+  };
+  // Who may correct an entry: admins, and whoever logged or captained it (or the version it corrected). The
+  // database checks this again.
+  const mayCorrect = (entry: FlightRow) => {
+    if (!user || !me || entry.voided_at) return false;
+    if (isAdmin || entry.created_by === user.id || entry.captain_id === user.id) return true;
+    const e = entry.corrects_id ? earlierById.get(entry.corrects_id) : undefined;
+    return Boolean(e && (e.created_by === user.id || e.captain_id === user.id));
+  };
+  // The correction form opens with the entry as it was typed (UK local or UTC).
+  const initialFor = (entry: FlightRow): Fields => {
+    const utc = entry.times_utc;
+    const dateKey = utc ? new Date(entry.brakes_off).toISOString().slice(0, 10) : londonDateKey(new Date(entry.brakes_off));
+    const captainIsMember = entry.captain_id !== null && activeMembers.some((m) => m.user_id === entry.captain_id);
+    return {
+      date: dateKey,
+      from: entry.from_place,
+      to: entry.to_place,
+      category: entry.flight_category,
+      captain: captainIsMember ? `member:${entry.captain_id}` : "guest",
+      guestName: captainIsMember ? "" : entry.captain_name,
+      fuelLeft: String(Number(entry.fuel_left_usg)),
+      fuelRight: String(Number(entry.fuel_right_usg)),
+      oil: String(Number(entry.oil_qt)),
+      brakesOff: flightTime(entry.brakes_off, utc),
+      airborne: flightTime(entry.airborne, utc),
+      landed: flightTime(entry.landed, utc),
+      brakesOn: flightTime(entry.brakes_on, utc),
+      defects: entry.defects ?? "",
+    };
+  };
 
   // Months to offer for the PDF: from the first flight's month to this one.
   const { data: firstFlight } = await supabase
@@ -147,7 +206,7 @@ export default async function TechLogPage({
 
   // Group by the UK month of brakes off, newest first.
   const months: { key: string; label: string; rows: FlightRow[] }[] = [];
-  for (const entry of entries) {
+  for (const entry of entries.filter((e) => !correctedIds.has(e.id))) {
     const when = new Date(entry.brakes_off);
     const key = londonDateKey(when).slice(0, 7);
     const last = months[months.length - 1];
@@ -262,6 +321,18 @@ export default async function TechLogPage({
                   loggedBy={loggedByOther ? memberName(entry.created_by) : null}
                   fromName={airfieldName(entry.from_place)}
                   toName={airfieldName(entry.to_place)}
+                  correctedFrom={earlierText(entry.corrects_id)}
+                  correct={
+                    user && mayCorrect(entry)
+                      ? {
+                          groupId: group.id,
+                          defaultDate: londonDateKey(new Date()),
+                          members: activeMembers,
+                          myUserId: user.id,
+                          initial: initialFor(entry),
+                        }
+                      : null
+                  }
                 />
               );
             })}

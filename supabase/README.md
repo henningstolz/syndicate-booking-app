@@ -205,6 +205,13 @@ every migration there first. See `docs/systems-and-accounts.md`.
     flight gives the same hours whichever way it was typed. Additive: run it before pushing the code. Tested by
     `supabase/tests/flight-utc.test.mjs`.
 
+34. `0034_correct_flight_entry.sql` — correcting a tech log entry without editing it in place:
+    `correct_flight_entry()` voids the entry ("Corrected") and saves the corrected one, linked to it by
+    `flight_entries.corrects_id`, in one step (all or nothing; the same checks as a new entry). Allowed for admins
+    and for whoever logged or captained the entry or an earlier version. The corrected entry keeps the check limit
+    of the first logging; a correction emails no "flight logged" (a new or changed defect is still emailed).
+    Additive: run it before pushing the code. Tested by `supabase/tests/flight-correct.test.mjs`.
+
 ## Adding members to a group
 
 Two ways now:

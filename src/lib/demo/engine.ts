@@ -147,6 +147,9 @@ class Query implements PromiseLike<Result> {
   lte(column: string, value: unknown) {
     return this.filter(column, (v) => v != null && compare(v, value) <= 0);
   }
+  in(column: string, values: unknown[]) {
+    return this.filter(column, (v) => values.includes(v));
+  }
   order(column: string, options?: { ascending?: boolean }) {
     this.orders.push({ column, ascending: options?.ascending ?? true });
     return this;

@@ -164,6 +164,7 @@ check(availabilityHtml.includes("Availability") && availabilityHtml.includes("An
   check(list.status === 200 && Array.isArray(body?.airfields) && body.airfields.some((a) => a[0] === "EGLM" && a[1].startsWith("White Waltham")), "the airfield list is served and has White Waltham");
   const techLog = await (await fetch(`${BASE}/demo/tech-log`)).text();
   check(techLog.includes("London Oxford"), "the demo's tech log shows airfield names next to the codes");
+  check(techLog.includes("Correct this entry"), "the demo's admin can correct an entry");
 }
 
 // A crawler must not be able to walk the demo's calendar through endless months: dates more than two

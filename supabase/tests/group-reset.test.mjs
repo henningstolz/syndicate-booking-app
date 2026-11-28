@@ -61,8 +61,8 @@ const fill = async (g, admin, member, extra) => {
   // custom equipment, dates and old columns
   await db.query(`update public.aircraft_items set due_date = '2027-01-01', label = label || ' (edited)' where group_id = $1`, [g]);
   await db.query(`insert into public.aircraft_items (group_id, label, due_date) values ($1,'Flares','2027-02-02')`, [g]);
-  await db.query(`update public.groups set annual_renewal_due='2027-03-01', insurance_renewal_due='2027-04-01', next_check_due='2027-05-01', life_raft_due='2027-06-01',
-    life_vests_due='2027-06-02', fire_extinguisher_due='2027-06-03', airframe_hours_baseline=5000, next_check_at_hours=5100 where id = $1`, [g]);
+  await db.query(`update public.groups set annual_renewal_due='2027-03-01', insurance_renewal_due='2027-04-01', next_check_due='2027-05-01',
+    airframe_hours_baseline=5000, next_check_at_hours=5100 where id = $1`, [g]);
   await db.query(`select public.recalc_airframe_hours($1)`, [g]);
 };
 await fill(T, "alice", "bob", ["cara", "dan"]);
@@ -113,7 +113,7 @@ check("the equipment list is back to the four starters, in order, without dates"
 
 const g = await row(T);
 check("the group itself is kept", [g.slug, g.name, g.aircraft_registration, g.aircraft_type, g.home_base], ["target", "Target Group", "G-TARG", "PA-28", "EGLK"]);
-check("the dates are cleared", [g.annual_renewal_due, g.insurance_renewal_due, g.next_check_due, g.life_raft_due, g.life_vests_due, g.fire_extinguisher_due, g.hours_to_next_check === null || Number(g.hours_to_next_check) === 28.6], [null, null, null, null, null, null, true]);
+check("the dates are cleared", [g.annual_renewal_due, g.insurance_renewal_due, g.next_check_due, g.hours_to_next_check === null || Number(g.hours_to_next_check) === 28.6], [null, null, null, true]);
 check("the airframe hours are exactly the figures entered (rounded to a tenth)", [Number(g.airframe_total_hours), Number(g.airframe_hours_baseline), Number(g.next_check_at_hours), Number(g.hours_to_next_check)], [5871.4, 5871.4, 5900, 28.6]);
 check("the plan and its history are untouched", [(await db.query("select plan from public.group_plans where group_id = $1", [T])).rows[0].plan, (await db.query("select count(*)::int n from public.plan_events where group_id = $1", [T])).rows[0].n], ["complimentary", planEventsBefore]);
 check("a person's own acceptance of the terms stays", (await db.query("select count(*)::int n from public.terms_acceptances where user_id = $1", [U.bob])).rows[0].n >= 1, true);

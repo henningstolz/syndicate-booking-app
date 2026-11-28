@@ -164,7 +164,7 @@ every migration there first. See `docs/systems-and-accounts.md`.
 28. `0028_aircraft_items.sql` — the Aircraft page's equipment list is now customisable per group.
     `aircraft_items` (name and due date; members read, admins add, rename, change and delete; at most
     30 per group) replaces the fixed `life_raft_due`, `life_vests_due` and `fire_extinguisher_due`
-    columns, which stay in place unused until a later migration drops them. Every group, existing and
+    columns (dropped in 0035). Every group, existing and
     new (a trigger), gets Life raft, Life vests, Fire extinguisher and First aid kit; existing dates and
     already-sent reminders are carried over. `queue_reminders()` now reads the items. **Run it before
     pushing the matching code.** Tested by `supabase/tests/aircraft-items.test.mjs`.
@@ -211,6 +211,10 @@ every migration there first. See `docs/systems-and-accounts.md`.
     and for whoever logged or captained the entry or an earlier version. The corrected entry keeps the check limit
     of the first logging; a correction emails no "flight logged" (a new or changed defect is still emailed).
     Additive: run it before pushing the code. Tested by `supabase/tests/flight-correct.test.mjs`.
+
+35. `0035_drop_old_equipment_columns.sql` — clean-up: drops `groups.life_raft_due`, `life_vests_due` and
+    `fire_extinguisher_due`, replaced by `aircraft_items` in 0028 and no longer read or written anywhere. Safe in
+    either order with the code.
 
 ## Adding members to a group
 

@@ -116,9 +116,6 @@ begin
       insurance_renewal_due = null,
       next_check_due = null,
       hours_to_next_check = null,
-      life_raft_due = null,
-      life_vests_due = null,
-      fire_extinguisher_due = null,
       airframe_hours_baseline = round(c_airframe_total_hours, 1),
       next_check_at_hours = round(c_next_check_at_hours, 1)
   where id = v_group;

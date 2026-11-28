@@ -48,7 +48,7 @@ export const TABLE_COLUMNS: Record<keyof DemoDb, string[]> = {
   groups: [
     "id", "slug", "name", "aircraft_registration", "aircraft_type", "home_base",
     "created_at", "annual_renewal_due", "insurance_renewal_due", "next_check_due",
-    "hours_to_next_check", "life_raft_due", "life_vests_due", "fire_extinguisher_due",
+    "hours_to_next_check",
     "airframe_hours_baseline", "airframe_total_hours", "next_check_at_hours",
   ],
   group_members: ["id", "group_id", "user_id", "role", "display_name", "created_at", "removed_at"],
@@ -421,9 +421,6 @@ export function buildDb(now: Date, overlay: DemoOverlay): DemoDb {
     insurance_renewal_due: dateIn(66),
     next_check_due: dateIn(24),
     hours_to_next_check: round1(nextCheckAt - total),
-    life_raft_due: dateIn(150),
-    life_vests_due: dateIn(150),
-    fire_extinguisher_due: dateIn(330),
     airframe_hours_baseline: baseline,
     airframe_total_hours: total,
     next_check_at_hours: nextCheckAt,

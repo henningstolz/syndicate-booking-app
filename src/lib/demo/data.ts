@@ -35,6 +35,7 @@ export type DemoDb = {
   cost_rates: Row[];
   cost_billing_basis: Row[];
   personal_reminders: Row[];
+  personal_reminder_settings: Row[];
   aircraft_downtime: Row[];
   cost_expenses: Row[];
   calendar_feeds: Row[];
@@ -69,6 +70,7 @@ export const TABLE_COLUMNS: Record<keyof DemoDb, string[]> = {
   cost_rates: ["id", "group_id", "user_id", "effective_month", "monthly_fee_pence", "hourly_rate_pence", "created_by", "created_at"],
   cost_billing_basis: ["id", "group_id", "effective_month", "basis", "created_by", "created_at"],
   personal_reminders: ["id", "user_id", "label", "due_date", "position", "expired_text", "created_at"],
+  personal_reminder_settings: ["user_id", "emails", "updated_at"],
   aircraft_downtime: ["id", "group_id", "starts_at", "ends_at", "reason", "note", "created_by", "created_at", "removed_at", "removed_by"],
   calendar_feeds: ["id", "group_id", "user_id", "token", "scope", "created_at", "revoked_at"],
   documents: [
@@ -569,6 +571,8 @@ export function buildDb(now: Date, overlay: DemoOverlay): DemoDb {
         removed_by: null,
       },
     ],
+    // No choice made: the visitor's reminder emails count as on.
+    personal_reminder_settings: [],
     // The visitor's own reminders: one far away, one soon, one expired (shown with the old system's warning).
     personal_reminders: [
       ["Medical", dateIn(549), null],

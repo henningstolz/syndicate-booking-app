@@ -226,6 +226,33 @@ function content(n: QueuedNotification): Content {
       }
       break;
     }
+    case "personal_reminder": {
+      // A person's own dates (Account, Reminders): only ever sent to that person.
+      const described = (Array.isArray(p.items) ? p.items : [])
+        .map((raw) => {
+          if (typeof raw !== "object" || raw === null) return null;
+          const item = raw as Record<string, unknown>;
+          const name = str(item.item);
+          if (!name || typeof item.days !== "number" || typeof item.due !== "string") return null;
+          const date = formatDateOnly(item.due);
+          const warning = str(item.warning);
+          if (item.days < 0) {
+            return { line: `${name} has expired (${date})${warning ? `: ${warning}` : ""}`, short: `${name} has expired` };
+          }
+          const when = item.days === 0 ? "today" : `in ${plural(item.days, "day")}`;
+          return { line: `${name} expires ${when} (${date})`, short: `${name} expires ${when}` };
+        })
+        .filter((x): x is { line: string; short: string } => x !== null);
+      if (described.length > 0) {
+        return {
+          subject: described.length === 1 ? `Reminder: ${described[0].short}` : `Reminder: ${described.length} of your dates need attention`,
+          headline: described.length === 1 ? "One of your dates needs attention" : `${described.length} of your dates need attention`,
+          lines: described.map((x) => x.line),
+          link: { label: "Open your reminders", path: `/${slug}/account?tab=reminders` },
+        };
+      }
+      break;
+    }
     case "statement_ready": {
       // The payload is this member's own part of the saved statement.
       const members = Array.isArray(p.members) ? (p.members as Record<string, unknown>[]) : [];
@@ -283,9 +310,15 @@ export function renderNotification(n: QueuedNotification, siteUrl: string): Rend
   const settingsUrl = `${base}/${encodeURIComponent(n.group_slug)}/account?tab=notifications`;
   // An email about your own cancelled booking cannot be switched off, so it does not offer to.
   const mandatory = n.event === "booking_unavailable";
+  // Personal reminders are about the person's own dates and are switched off on their Reminders tab.
+  const personal = n.event === "personal_reminder";
   const reason = mandatory
     ? `You are getting this because a booking of yours in ${n.group_name} was cancelled. This email cannot be switched off.`
-    : `You are getting this because you are a member of ${n.group_name} on Blocktime.`;
+    : personal
+      ? "You are getting this because of the dates you keep under Account, Reminders in Blocktime. Only you get it."
+      : `You are getting this because you are a member of ${n.group_name} on Blocktime.`;
+  const choiceUrl = personal ? `${base}/${encodeURIComponent(n.group_slug)}/account?tab=reminders` : settingsUrl;
+  const choiceLabel = personal ? "Switch these reminder emails off" : "Choose which emails you get";
 
   const text = [
     c.headline,
@@ -296,7 +329,7 @@ export function renderNotification(n: QueuedNotification, siteUrl: string): Rend
     "",
     "--",
     reason,
-    ...(mandatory ? [] : [`Choose which emails you get: ${settingsUrl}`]),
+    ...(mandatory ? [] : [`${choiceLabel}: ${choiceUrl}`]),
   ]
     .filter((line, i, all) => !(line === "" && (all[i - 1] === "" || i === 0)))
     .join("\n");
@@ -320,7 +353,7 @@ export function renderNotification(n: QueuedNotification, siteUrl: string): Rend
   <p style="margin:24px 0;"><a href="${escapeHtml(url)}" style="display:inline-block;padding:12px 22px;background:#172026;color:#f4f5f0;text-decoration:none;border-radius:999px;font-weight:600;font-size:15px;">${escapeHtml(c.link.label)}</a></p>
   <hr style="border:none;border-top:1px solid #d9dbd2;margin:28px 0 16px;">
   <p style="margin:0 0 6px;font-size:13px;line-height:1.5;color:#4f5a54;">${escapeHtml(reason)}</p>
-  ${mandatory ? "" : `<p style="margin:0;font-size:13px;line-height:1.5;color:#4f5a54;"><a href="${escapeHtml(settingsUrl)}" style="color:#1f5673;">Choose which emails you get</a></p>`}
+  ${mandatory ? "" : `<p style="margin:0;font-size:13px;line-height:1.5;color:#4f5a54;"><a href="${escapeHtml(choiceUrl)}" style="color:#1f5673;">${escapeHtml(choiceLabel)}</a></p>`}
 </div>
 </body>
 </html>`;

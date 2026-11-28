@@ -82,6 +82,23 @@ export async function queueReminders(
   };
 }
 
+// The same for people's own dates (Account, Reminders): 30 and 7 days before and once after a date has passed,
+// one email per person per day, for everyone who has not switched them off. Each is queued only once.
+export async function queuePersonalReminders(): Promise<{ ok: boolean; personalReminders: number; error?: string }> {
+  if (!notifyConfigured()) return { ok: false, personalReminders: 0, error: "not configured" };
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL as string,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY as string,
+    { auth: { persistSession: false, autoRefreshToken: false } },
+  );
+  const { data, error } = await supabase.rpc("queue_personal_reminders", { p_token: process.env.NOTIFY_TOKEN as string });
+  const result = data as { result?: string; personal_reminders?: number } | null;
+  if (error || result?.result !== "ok") {
+    return { ok: false, personalReminders: 0, error: error?.message ?? "refused" };
+  }
+  return { ok: true, personalReminders: result.personal_reminders ?? 0 };
+}
+
 // Send what is waiting in the queue. Safe to call at any time and from
 // several places: the database hands each email to one caller at a time.
 export async function flushNotifications(): Promise<{ sent: number; failed: number; skipped?: string }> {

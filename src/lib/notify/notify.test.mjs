@@ -258,4 +258,24 @@ function deps(overrides = {}) {
   yes(!renderNotification(item("booking_created", { who: "Sam", starts_at: "2026-10-10T07:00:00Z", ends_at: "2026-10-10T11:00:00Z" }), SITE).text.includes("cannot be switched off"), "ordinary emails still offer the choice");
 }
 
+// ------------------------------------------------------------------------- personal reminder emails
+{
+  const personal = (items) => renderNotification(item("personal_reminder", { items }), SITE);
+  const one = personal([{ item: "Medical", due: "2026-12-31", days: 30, stage: "30", warning: null }]);
+  eq(one.subject, "Reminder: Medical expires in 30 days", "one personal date: the subject says what and when");
+  yes(one.text.includes("One of your dates needs attention") && one.text.includes("Medical expires in 30 days (Thu 31 Dec 2026)"), "...the text gives the date");
+  yes(one.text.includes("/demo/account?tab=reminders"), "...and links to the Reminders tab");
+  yes(one.text.includes("Only you get it") && one.text.includes("Switch these reminder emails off: https://blocktime.group/demo/account?tab=reminders") && !one.text.includes("Choose which emails you get"), "...its footer is about the person's own switch, on the Reminders tab");
+  const several = personal([
+    { item: "IR/IMC Rating", due: "2026-11-20", days: -11, stage: "expired", warning: "EXPIRED - DO NOT FLY IMC!" },
+    { item: "SEP/MEP Rating", due: "2026-12-05", days: 4, stage: "7", warning: null },
+    { item: "First aid", due: "2026-12-01", days: 0, stage: "7", warning: null },
+    { item: "Medical", due: "2026-12-02", days: 1, stage: "7", warning: null },
+  ]);
+  eq(several.subject, "Reminder: 4 of your dates need attention", "several dates: one email, the count in the subject");
+  yes(several.text.includes("IR/IMC Rating has expired (Fri 20 Nov 2026): EXPIRED - DO NOT FLY IMC!") && several.text.includes("SEP/MEP Rating expires in 4 days") && several.text.includes("First aid expires today") && several.text.includes("Medical expires in 1 day"), "...each line with its wording, the IMC one with its warning");
+  yes(several.html.includes("account?tab=reminders") && !several.html.includes("Choose which emails you get"), "...the HTML links to the Reminders tab for the switch");
+  eq(personal("junk").subject.startsWith("Update from"), true, "a damaged payload falls back to a plain email, not a crash");
+}
+
 console.log(`${count} notification email checks passed`);

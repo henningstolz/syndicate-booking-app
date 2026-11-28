@@ -1,8 +1,8 @@
 import { type NextRequest } from "next/server";
-import { flushNotifications, queueReminders } from "@/lib/notify/send";
+import { flushNotifications, queuePersonalReminders, queueReminders } from "@/lib/notify/send";
 
 // Once a day (in the evening, UK time) Vercel calls this: queue the reminders
-// that are due (bookings tomorrow, aircraft dates and hours) and send them, plus
+// that are due (bookings tomorrow, aircraft dates and hours, people's own dates) and send them, plus
 // anything else still waiting. Like the other daily job it only answers to
 // Vercel's scheduled call, which carries the CRON_SECRET setting.
 export const dynamic = "force-dynamic";
@@ -13,6 +13,7 @@ export async function GET(request: NextRequest) {
     return new Response("Unauthorized", { status: 401 });
   }
   const queued = await queueReminders();
+  const personal = await queuePersonalReminders();
   const flushed = await flushNotifications();
-  return Response.json({ queued, flushed });
+  return Response.json({ queued, personal, flushed });
 }

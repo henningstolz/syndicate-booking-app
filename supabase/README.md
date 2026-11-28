@@ -216,6 +216,13 @@ every migration there first. See `docs/systems-and-accounts.md`.
     `fire_extinguisher_due`, replaced by `aircraft_items` in 0028 and no longer read or written anywhere. Safe in
     either order with the code.
 
+36. `0036_personal_reminder_emails.sql` — email reminders for personal dates: `queue_personal_reminders()` (the
+    evening job's step next to `queue_reminders`) queues one `personal_reminder` email per person per day for
+    dates 30 and 7 days away or passed within the last 30 days, each stage once (`personal_reminder_log`), to the
+    person's own address, linked to their first group; `personal_reminder_settings` holds each person's switch
+    (no row = on) set by `set_personal_reminder_emails()`. Additive: run it before pushing the code. Tested by
+    `supabase/tests/personal-reminder-emails.test.mjs`.
+
 ## Adding members to a group
 
 Two ways now:

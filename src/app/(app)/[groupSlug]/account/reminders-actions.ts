@@ -10,6 +10,27 @@ export type RemindersActionState = { error?: string; success?: boolean };
 
 const ORDER = { delete: 0, update: 1, add: 2 } as const;
 
+// The person's switch for the reminder emails (30 and 7 days before, once after a date has passed). One switch for
+// all their groups: the reminders belong to the person.
+export async function saveReminderEmails(formData: FormData) {
+  const groupSlug = String(formData.get("groupSlug") ?? "");
+  const back = (notice: string) => redirect(`/${groupSlug}/account?tab=reminders&notice=${notice}`);
+  if (await isDemoRequest()) back("demo");
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const enabled = formData.get("emails") === "on";
+  const { data, error } = await supabase.rpc("set_personal_reminder_emails", { p_enabled: enabled });
+  const result = (data as { result?: string } | null)?.result;
+  if (error || result !== "ok") back("error");
+  revalidatePath(`/${groupSlug}/account`);
+  back(enabled ? "reminder_emails_on" : "reminder_emails_off");
+}
+
 // Save a person's own reminders (names and dates). Row security lets a person change only their own rows,
 // and every statement names the person as well as the reminder.
 export async function saveReminders(

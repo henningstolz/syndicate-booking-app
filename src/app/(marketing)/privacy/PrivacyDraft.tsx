@@ -77,7 +77,8 @@ export default function PrivacyDraft() {
             <strong>Your reminders:</strong> if you open Reminders under Account, the names and expiry dates you keep
             there, for example when your medical or a rating runs out. They are yours alone: other members, your
             group&apos;s admins and we do not read them, and they are not part of your group&apos;s export. You can
-            change or delete them at any time, and they are deleted with your account. <Review>a medical date is
+            change or delete them at any time, and they are deleted with your account. Unless you switch it off there, we
+            email you about them (30 and 7 days before a date, and once after it has passed), to your own address only. <Review>a medical date is
             health-related information; confirm the wording and the legal basis</Review>
           </li>
           <li>

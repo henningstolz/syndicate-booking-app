@@ -19,6 +19,7 @@ import type { FeedScope } from "@/lib/calendar-feed";
 import { londonDateKey } from "@/lib/datetime";
 import { describeReminder, type PersonalReminder, type ReminderStatus } from "@/lib/personal-reminders";
 import { RemindersForm } from "./RemindersForm";
+import { saveReminderEmails } from "./reminders-actions";
 
 // Everything personal: your name and password, which emails you get, your
 // calendar link, and putting Blocktime on your phone. (The group's own settings,
@@ -255,6 +256,13 @@ export default async function AccountPage({
       .order("created_at")
       .returns<PersonalReminder[]>();
     const reminders = reminderRows ?? [];
+    // The person's switch for the reminder emails; no row means on.
+    const { data: reminderSetting } = await supabase
+      .from("personal_reminder_settings")
+      .select("emails")
+      .eq("user_id", user?.id ?? "")
+      .maybeSingle<{ emails: boolean }>();
+    const reminderEmails = reminderSetting?.emails ?? true;
     const todayKey = londonDateKey(new Date());
     const styles: Record<ReminderStatus, string> = {
       expired: "border-red-300 bg-red-50 text-red-700",
@@ -299,6 +307,20 @@ export default async function AccountPage({
           </div>
 
           <RemindersForm groupSlug={groupSlug} items={reminders} />
+
+          <form action={saveReminderEmails} className="flex flex-col gap-2 rounded-lg border border-zinc-200 bg-white p-3">
+            {hidden}
+            <label className="flex items-start gap-2 text-sm text-zinc-700">
+              <input type="checkbox" name="emails" defaultChecked={reminderEmails} className="mt-1" />
+              <span>
+                Email me before these run out: 30 days before, 7 days before, and once after a date has passed. The
+                emails go only to you.
+              </span>
+            </label>
+            <button type="submit" className={`${smallButton} self-start`}>
+              Save
+            </button>
+          </form>
 
           <p className="text-xs text-zinc-500">
             This is a convenience, not an official record. Always check your actual documents: you remain responsible

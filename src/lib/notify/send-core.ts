@@ -45,7 +45,8 @@ export async function flushQueue(
         ...email,
         ...(attachment ? { attachments: [attachment] } : {}),
         to: item.recipient_email,
-        unsubscribeUrl: `${deps.siteUrl.replace(/\/+$/, "")}/${encodeURIComponent(item.group_slug)}/account?tab=notifications`,
+        // Personal reminders are switched off on the Reminders tab; everything else on Notifications.
+        unsubscribeUrl: `${deps.siteUrl.replace(/\/+$/, "")}/${encodeURIComponent(item.group_slug)}/account?tab=${item.event === "personal_reminder" ? "reminders" : "notifications"}`,
       });
       if (result.ok) {
         await deps.markSent(item.id);

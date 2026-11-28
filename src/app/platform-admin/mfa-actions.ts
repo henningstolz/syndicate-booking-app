@@ -32,9 +32,17 @@ export async function startEnrolment(): Promise<MfaState> {
     if (factor.status === "unverified") await supabase.auth.mfa.unenroll({ factorId: factor.id });
   }
 
-  const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: "Blocktime platform admin" });
+  // Supabase refuses a second device with the same name as one the account already has, so each gets the time it
+  // was added in its name ("Blocktime platform admin, added 2026-11-28 16:40 UTC").
+  const friendlyName = `Blocktime platform admin, added ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC`;
+  const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName });
   if (error || !data) {
-    return { error: "Could not start the setup. Check that authenticator sign-in (TOTP) is switched on for this project." };
+    return {
+      error:
+        error?.code === "mfa_factor_name_conflict"
+          ? "A device was added a moment ago. Wait a minute and try again."
+          : "Could not start the setup. Check that authenticator sign-in (TOTP) is switched on for this project.",
+    };
   }
   return { enrol: { factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret } };
 }

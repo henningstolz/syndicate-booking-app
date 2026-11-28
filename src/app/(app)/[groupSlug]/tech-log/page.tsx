@@ -95,7 +95,7 @@ export default async function TechLogPage({
   const { data: flights } = await supabase
     .from("flight_entries")
     .select(
-      "id, from_place, to_place, flight_category, captain_id, captain_name, created_by, fuel_left_usg, fuel_right_usg, oil_qt, brakes_off, airborne, landed, brakes_on, block_minutes, flight_minutes, block_deci, flight_deci, check_limit_hours, defects, voided_at, void_reason",
+      "id, from_place, to_place, flight_category, captain_id, captain_name, created_by, fuel_left_usg, fuel_right_usg, oil_qt, brakes_off, airborne, landed, brakes_on, times_utc, block_minutes, flight_minutes, block_deci, flight_deci, check_limit_hours, defects, voided_at, void_reason",
     )
     .eq("group_id", group.id)
     .order("brakes_off", { ascending: false })

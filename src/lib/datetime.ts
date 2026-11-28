@@ -112,3 +112,29 @@ export function wallTimesToUtcIso(
     ).toISOString(),
   );
 }
+
+// The same four flight times typed in UTC instead (when flying abroad): plain UTC clock times on the flight's
+// UTC date, each `offsets[i]` days after it. No time zone arithmetic is involved, so the result is exactly what
+// was typed.
+export function utcTimesToIso(date: string, times: string[], offsets: number[]): string[] {
+  const [year, month, day] = date.split("-").map(Number);
+  return times.map((time, i) => {
+    const [hours, minutes] = time.split(":").map(Number);
+    return new Date(Date.UTC(year, month - 1, day + offsets[i], hours, minutes)).toISOString();
+  });
+}
+
+// "09:10" in UTC.
+export function formatTimeUtc(iso: string) {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "UTC",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date(iso));
+}
+
+// A flight's time as it was typed: UK local, or UTC for an entry whose times were typed in UTC.
+export function flightTime(iso: string, utc: boolean) {
+  return utc ? formatTimeUtc(iso) : formatTime(iso);
+}

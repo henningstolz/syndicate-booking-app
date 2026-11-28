@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { wallTimesToUtcIso } from "@/lib/datetime";
+import { utcTimesToIso, wallTimesToUtcIso } from "@/lib/datetime";
 import { flushSoon } from "@/lib/notify/flush";
 import { assertCanWrite } from "@/lib/entitlements";
 import { dayOffsets } from "@/lib/flight-times";
@@ -52,8 +52,10 @@ export async function addFlightEntry(
     return { error: "Please choose the date of the flight." };
   }
 
-  // The four times are typed as plain UK clock times on the flight's date; a
-  // time earlier than the one before it falls on the next day.
+  // The four times are typed as plain UK clock times on the flight's date (the default), or as UTC times on the
+  // flight's UTC date when the pilot switched to UTC (flying abroad); a time earlier than the one before it falls
+  // on the next day. Either way they become the exact moments, so the durations and hours come out the same.
+  const timesUtc = text(formData, "timesUtc") === "1";
   const times = ["brakesOff", "airborne", "landed", "brakesOn"].map((key) =>
     text(formData, key),
   );
@@ -61,11 +63,9 @@ export async function addFlightEntry(
   if (!offsets) {
     return { error: "Please enter all four times: brakes off, airborne, landed, brakes on." };
   }
-  const [brakesOff, airborne, landed, brakesOn] = wallTimesToUtcIso(
-    date,
-    times,
-    offsets,
-  );
+  const [brakesOff, airborne, landed, brakesOn] = timesUtc
+    ? utcTimesToIso(date, times, offsets)
+    : wallTimesToUtcIso(date, times, offsets);
 
   // "member:<user id>" for a group member, "guest" for anyone else.
   const captain = text(formData, "captain");
@@ -97,6 +97,7 @@ export async function addFlightEntry(
     p_landed: landed,
     p_brakes_on: brakesOn,
     p_defects: text(formData, "defects"),
+    p_times_utc: timesUtc,
   });
 
   const result = (data as { result?: string } | null)?.result;

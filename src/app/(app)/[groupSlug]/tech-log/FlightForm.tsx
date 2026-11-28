@@ -68,6 +68,8 @@ export function FlightForm({
 
   const [open, setOpen] = useState(false);
   const [fields, setFields] = useState<Fields>(blank);
+  // UK local time is the default; UTC is for a flight abroad and goes back to UK local after each saved entry.
+  const [timesUtc, setTimesUtc] = useState(false);
   const [state, action, pending] = useActionState(addFlightEntry, initialState);
 
   // Close and clear after a successful save, in the render itself rather than
@@ -79,6 +81,7 @@ export function FlightForm({
     if (state.success && open) {
       setOpen(false);
       setFields({ ...blank, from: fields.from, to: fields.to });
+      setTimesUtc(false);
     }
   }
 
@@ -122,8 +125,39 @@ export function FlightForm({
       <input type="hidden" name="groupId" value={groupId} />
       <input type="hidden" name="groupSlug" value={groupSlug} />
 
+      <input type="hidden" name="timesUtc" value={timesUtc ? "1" : "0"} />
+      <div className="flex flex-col gap-1">
+        <span className="text-xs text-zinc-600">Times in</span>
+        <div role="radiogroup" aria-label="Times in" className="flex gap-2">
+          {[
+            { utc: false, label: "UK local" },
+            { utc: true, label: "UTC" },
+          ].map((option) => (
+            <button
+              key={option.label}
+              type="button"
+              role="radio"
+              aria-checked={timesUtc === option.utc}
+              onClick={() => setTimesUtc(option.utc)}
+              className={`rounded-full px-3 py-1 text-xs font-medium ${
+                timesUtc === option.utc
+                  ? "bg-zinc-900 text-white"
+                  : "border border-zinc-300 text-zinc-600 hover:bg-zinc-100"
+              }`}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+        {timesUtc && (
+          <span className="text-xs text-zinc-500">
+            All four times and the date in UTC, as on a flight abroad. Durations and hours come out the same.
+          </span>
+        )}
+      </div>
+
       <label className={labelClass}>
-        Date (of brakes off)
+        {timesUtc ? "Date of brakes off (UTC)" : "Date (of brakes off)"}
         <input
           type="date"
           name="date"
@@ -274,7 +308,7 @@ export function FlightForm({
       </label>
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-xs text-zinc-600">Times (UK local)</legend>
+        <legend className="mb-1 text-xs text-zinc-600">{timesUtc ? "Times (UTC)" : "Times (UK local)"}</legend>
         <div className="grid grid-cols-2 gap-3">
           <label className={labelClass}>
             Brakes off

@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getGroupBySlug } from "@/lib/groups";
-import { LONDON_TZ, formatTime } from "@/lib/datetime";
+import { LONDON_TZ, flightTime } from "@/lib/datetime";
 import { formatMonthKey } from "@/lib/flight-times";
 import { buildFlightLogPdf, type PdfRow } from "@/lib/flight-log-pdf";
 import { runningTotals } from "@/lib/flight-totals";
@@ -17,6 +17,7 @@ type FlightRow = {
   airborne: string;
   landed: string;
   brakes_on: string;
+  times_utc: boolean;
   from_place: string;
   to_place: string;
   flight_category: string;
@@ -37,6 +38,12 @@ const dayFormat = new Intl.DateTimeFormat("en-GB", {
   day: "2-digit",
   month: "short",
 });
+const dayFormatUtc = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "UTC",
+  day: "2-digit",
+  month: "short",
+});
+const pdfTime = (iso: string, utc: boolean) => (utc ? `${flightTime(iso, true)}Z` : flightTime(iso, false));
 
 const printedFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: LONDON_TZ,
@@ -88,7 +95,7 @@ export async function GET(
     const { data, error } = await supabase
       .from("flight_entries")
       .select(
-        "flight_date, brakes_off, airborne, landed, brakes_on, from_place, to_place, flight_category, captain_name, fuel_left_usg, fuel_right_usg, oil_qt, block_deci, flight_deci, check_limit_hours, defects, voided_at, void_reason",
+        "flight_date, brakes_off, airborne, landed, brakes_on, times_utc, from_place, to_place, flight_category, captain_name, fuel_left_usg, fuel_right_usg, oil_qt, block_deci, flight_deci, check_limit_hours, defects, voided_at, void_reason",
       )
       .eq("group_id", group.id)
       .lt("flight_date", nextMonth)
@@ -123,7 +130,7 @@ export async function GET(
     const left = Number(entry.fuel_left_usg);
     const right = Number(entry.fuel_right_usg);
     rows.push({
-      date: dayFormat.format(new Date(entry.brakes_off)),
+      date: (entry.times_utc ? dayFormatUtc : dayFormat).format(new Date(entry.brakes_off)),
       from: entry.from_place,
       to: entry.to_place,
       category: entry.flight_category,
@@ -132,10 +139,11 @@ export async function GET(
       fuelRight: right.toFixed(1),
       fuelTotal: (left + right).toFixed(1),
       oil: String(Number(entry.oil_qt)),
-      brakesOff: formatTime(entry.brakes_off),
-      airborne: formatTime(entry.airborne),
-      landed: formatTime(entry.landed),
-      brakesOn: formatTime(entry.brakes_on),
+      // Times typed in UTC are printed in UTC with a "Z", as typed; the others in UK local time.
+      brakesOff: pdfTime(entry.brakes_off, entry.times_utc),
+      airborne: pdfTime(entry.airborne, entry.times_utc),
+      landed: pdfTime(entry.landed, entry.times_utc),
+      brakesOn: pdfTime(entry.brakes_on, entry.times_utc),
       blockDeci: Number(entry.block_deci).toFixed(1),
       flightDeci: Number(entry.flight_deci).toFixed(1),
       totalHours: totals[index].total === null ? "" : totals[index].total.toFixed(1),
@@ -152,6 +160,7 @@ export async function GET(
     monthLabel: formatMonthKey(month),
     printedAt: printedFormat.format(new Date()).replace(" at ", ", "),
     rows,
+    hasUtcTimes: all.some((entry) => entry.times_utc && entry.flight_date >= `${month}-01`),
   });
 
   const filename = `${group.aircraft_registration}-flight-log-${month}.pdf`.replace(

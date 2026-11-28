@@ -27,6 +27,7 @@ export type DemoOverlay = {
     o: number;
     t: [number, number, number, number];
     d: string;
+    u?: 1; // the times were typed in UTC
   }[];
   // Flights voided: flight id -> minute and reason.
   v: Record<string, { a: number; r: string }>;

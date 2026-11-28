@@ -1,4 +1,4 @@
-import { LONDON_TZ, formatTime } from "@/lib/datetime";
+import { LONDON_TZ, flightTime } from "@/lib/datetime";
 import { formatDeci, formatDuration } from "@/lib/flight-times";
 import { voidFlightEntry } from "./flight-actions";
 
@@ -17,6 +17,8 @@ export type FlightRow = {
   airborne: string;
   landed: string;
   brakes_on: string;
+  // The times were typed in UTC (a flight abroad): shown in UTC, marked so.
+  times_utc: boolean;
   block_minutes: number;
   flight_minutes: number;
   block_deci: number;
@@ -30,6 +32,12 @@ export type FlightRow = {
 
 const dayFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: LONDON_TZ,
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+});
+const dayFormatUtc = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "UTC",
   weekday: "short",
   day: "numeric",
   month: "short",
@@ -69,7 +77,7 @@ export function FlightEntryCard({
             </span>
           </p>
           <p className="text-xs text-zinc-500">
-            {dayFormat.format(new Date(entry.brakes_off))} · {entry.captain_name}
+            {(entry.times_utc ? dayFormatUtc : dayFormat).format(new Date(entry.brakes_off))} · {entry.captain_name}
             {loggedBy && ` · logged by ${loggedBy}`}
           </p>
         </div>
@@ -81,8 +89,9 @@ export function FlightEntryCard({
       </div>
 
       <p className="font-mono text-xs text-zinc-600">
-        Off {formatTime(entry.brakes_off)} · Up {formatTime(entry.airborne)} · Down{" "}
-        {formatTime(entry.landed)} · On {formatTime(entry.brakes_on)}
+        Off {flightTime(entry.brakes_off, entry.times_utc)} · Up {flightTime(entry.airborne, entry.times_utc)} · Down{" "}
+        {flightTime(entry.landed, entry.times_utc)} · On {flightTime(entry.brakes_on, entry.times_utc)}
+        {entry.times_utc && <span className="ml-1 rounded border border-zinc-300 px-1 text-[10px] font-medium">UTC</span>}
       </p>
       <p className="font-mono text-xs text-zinc-600">
         Flight {formatDuration(entry.flight_minutes)} ({formatDeci(entry.flight_deci)}) ·

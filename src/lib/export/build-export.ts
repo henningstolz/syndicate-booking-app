@@ -65,11 +65,11 @@ export function buildExportFiles(data: ExportData): Record<string, string> {
   );
 
   files["flight_log.csv"] = toCsv(
-    ["date", "from", "to", "category", "captain", "fuel_left_usg", "fuel_right_usg", "oil_qt", "brakes_off", "airborne", "landed", "brakes_on",
+    ["date", "from", "to", "category", "captain", "fuel_left_usg", "fuel_right_usg", "oil_qt", "brakes_off", "airborne", "landed", "brakes_on", "times_typed_in",
       "block_minutes", "flight_minutes", "block_hours_tenths", "flight_hours_tenths", "defects", "entered_by", "entered_at", "voided", "voided_at", "voided_by", "void_reason"],
     data.flights.map((f) => [
       f.flight_date, f.from_place, f.to_place, f.flight_category, f.captain_id ? who(f.captain_id) : f.captain_name,
-      f.fuel_left_usg, f.fuel_right_usg, f.oil_qt, f.brakes_off, f.airborne, f.landed, f.brakes_on,
+      f.fuel_left_usg, f.fuel_right_usg, f.oil_qt, f.brakes_off, f.airborne, f.landed, f.brakes_on, f.times_utc === true ? "UTC" : "UK local",
       f.block_minutes, f.flight_minutes, f.block_deci, f.flight_deci, f.defects, who(f.created_by), f.created_at,
       f.voided_at !== null && f.voided_at !== undefined, f.voided_at, who(f.voided_by), f.void_reason,
     ]),

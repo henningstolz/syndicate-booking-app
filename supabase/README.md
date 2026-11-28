@@ -198,6 +198,13 @@ every migration there first. See `docs/systems-and-accounts.md`.
     whole-group link. Changes how a booking is accepted: run it before pushing the code. Tested by
     `supabase/tests/aircraft-downtime.test.mjs`.
 
+33. `0033_flight_times_utc.sql` — flight times typed in UTC (flights abroad). `flight_entries.times_utc` remembers
+    that an entry's times were typed in UTC so the tech log and the monthly PDF show them as typed;
+    `add_flight_entry()` takes it as a new last, optional argument (false if left out). The durations, the
+    airframe total and the hours to the next check are worked out from the exact moments as before, so the same
+    flight gives the same hours whichever way it was typed. Additive: run it before pushing the code. Tested by
+    `supabase/tests/flight-utc.test.mjs`.
+
 ## Adding members to a group
 
 Two ways now:

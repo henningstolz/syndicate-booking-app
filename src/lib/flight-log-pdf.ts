@@ -40,6 +40,8 @@ export type PdfInput = {
   monthLabel: string; // "October 2026"
   printedAt: string; // "6 Oct 2026, 14:05"
   rows: PdfRow[];
+  // Some entries' times were typed in UTC: their times end in "Z", and the page says so.
+  hasUtcTimes?: boolean;
 };
 
 // A4 landscape in points (1 pt = 1/72 inch).
@@ -388,7 +390,9 @@ export async function buildFlightLogPdf(input: PdfInput): Promise<Uint8Array> {
     text(p, right, PAGE_W - MARGIN - w, PAGE_H - MARGIN + 6, { size: 7, color: MUTED });
     text(
       p,
-      "Voided entries are shown struck through with their reason.",
+      input.hasUtcTimes
+        ? "Voided entries are shown struck through with their reason. Times ending in Z are UTC; all others are UK local time."
+        : "Voided entries are shown struck through with their reason.",
       MARGIN,
       PAGE_H - MARGIN + 15,
       { size: 6.5, color: MUTED },

@@ -166,6 +166,8 @@ for (const now of [NOW, new Date("2026-01-15T12:00:00Z"), new Date("2026-07-15T1
 
   eq(await call(args()), "ok", "a valid flight is accepted");
   eq(await call(args()), "overlap", "the same flight again overlaps");
+  const typedIn = async (iso) => (await engine.from("flight_entries").select("brakes_off, times_utc")).data.filter((f) => Date.parse(f.brakes_off) === Date.parse(iso)).map((f) => f.times_utc);
+  eq(await typedIn("2026-10-07T07:00:00Z"), [false], "an entry typed in UK time is marked so");
   const after = (await engine.from("groups").select("airframe_total_hours, hours_to_next_check").eq("id", "demo-group").maybeSingle()).data;
   eq(Math.round((after.airframe_total_hours - totalBefore.airframe_total_hours) * 10) / 10, 1.2, "airframe total rises by the flight time (72 min = 1.2 h)");
   eq(Math.round((totalBefore.hours_to_next_check - after.hours_to_next_check) * 10) / 10, 1.2, "hours to check falls by the same");
@@ -279,6 +281,18 @@ for (const now of [NOW, new Date("2026-01-15T12:00:00Z"), new Date("2026-07-15T1
   yes(inDemoWindow("2027-01", "2026-12-31"), "works across a year boundary");
   yes(yearInDemoWindow(2024, today) && yearInDemoWindow(2028, today), "years two either side are inside");
   yes(!yearInDemoWindow(2023, today) && !yearInDemoWindow(2029, today), "years three either side are outside");
+}
+
+// A flight typed in UTC (a flight abroad) is accepted, remembered as typed in UTC, and counts like any other.
+{
+  const { engine } = engineAt();
+  const before = (await engine.from("groups").select("airframe_total_hours").eq("id", "demo-group").maybeSingle()).data.airframe_total_hours;
+  const result = (await engine.rpc("add_flight_entry", { p_group_id: "demo-group", p_from: "egxx", p_to: "lfat", p_category: "PV", p_captain_id: "demo-alex", p_captain_name: null, p_fuel_left: 20, p_fuel_right: 20, p_oil: 7, p_brakes_off: "2026-10-07T02:00:00Z", p_airborne: "2026-10-07T02:08:00Z", p_landed: "2026-10-07T02:50:00Z", p_brakes_on: "2026-10-07T02:58:00Z", p_defects: null, p_times_utc: true })).data.result;
+  eq(result, "ok", "an entry typed in UTC is accepted");
+  const rows = (await engine.from("flight_entries").select("brakes_off, times_utc, flight_deci")).data.filter((f) => Date.parse(f.brakes_off) === Date.parse("2026-10-07T02:00:00Z"));
+  eq(rows.map((f) => [f.times_utc, f.flight_deci]), [[true, 0.7]], "...remembered as typed in UTC, with its flight time");
+  const after = (await engine.from("groups").select("airframe_total_hours").eq("id", "demo-group").maybeSingle()).data.airframe_total_hours;
+  eq(Math.round((after - before) * 10) / 10, 0.7, "...and the airframe total rises by its flight time like any other");
 }
 
 console.log(`${count} demo checks passed`);

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { safeNextPath } from "./safe-next-path.ts";
 import { pickGroupSlug } from "./pick-group.ts";
-import { wallTimesToUtcIso } from "./datetime.ts";
+import { wallTimesToUtcIso, utcTimesToIso, formatTimeUtc, flightTime } from "./datetime.ts";
 import {
   minutesToDeci, timeToMinutes, dayOffsets, flightDurations, formatDuration, formatDeci,
   formatMonthKey, monthKeysDescending,
@@ -87,6 +87,16 @@ eq(wallTimesToUtcIso("2026-10-04", ["23:30", "23:40", "00:10", "00:20"], [0, 0, 
 // Clocks go back on Sunday 25 Oct 2026 (01:00 UTC): 00:30 BST is 23:30Z the day before, 02:10 GMT is 02:10Z.
 eq(wallTimesToUtcIso("2026-10-24", ["23:30", "23:40", "00:10", "00:20"], [0, 0, 1, 1]),
   ["2026-10-24T22:30:00.000Z", "2026-10-24T22:40:00.000Z", "2026-10-24T23:10:00.000Z", "2026-10-24T23:20:00.000Z"], "night before the clocks go back");
+// --- the same four times typed in UTC (a flight abroad): taken exactly as typed, no time zone involved
+eq(utcTimesToIso("2026-06-12", ["09:00", "09:10", "11:35", "11:45"], [0, 0, 0, 0]),
+  ["2026-06-12T09:00:00.000Z", "2026-06-12T09:10:00.000Z", "2026-06-12T11:35:00.000Z", "2026-06-12T11:45:00.000Z"], "UTC times in summer are stored as typed");
+eq(utcTimesToIso("2026-06-12", ["09:00", "09:10", "11:35", "11:45"], [0, 0, 0, 0]), wallTimesToUtcIso("2026-06-12", ["10:00", "10:10", "12:35", "12:45"], [0, 0, 0, 0]), "a summer flight typed in UTC is the same as typed in UK time an hour later");
+eq(utcTimesToIso("2026-01-14", ["09:10", "09:18", "10:30", "10:40"], [0, 0, 0, 0]), wallTimesToUtcIso("2026-01-14", ["09:10", "09:18", "10:30", "10:40"], [0, 0, 0, 0]), "in winter UTC and UK time are the same");
+eq(utcTimesToIso("2026-12-31", ["23:30", "23:40", "00:10", "00:20"], [0, 0, 1, 1]),
+  ["2026-12-31T23:30:00.000Z", "2026-12-31T23:40:00.000Z", "2027-01-01T00:10:00.000Z", "2027-01-01T00:20:00.000Z"], "UTC times past midnight, across the new year");
+eq(utcTimesToIso("2026-10-24", ["23:30", "23:40", "01:10", "01:20"], [0, 0, 1, 1]),
+  ["2026-10-24T23:30:00.000Z", "2026-10-24T23:40:00.000Z", "2026-10-25T01:10:00.000Z", "2026-10-25T01:20:00.000Z"], "UTC is not affected by the night the UK clocks go back");
+eq([formatTimeUtc("2026-06-12T09:05:00Z"), flightTime("2026-06-12T09:05:00Z", true), flightTime("2026-06-12T09:05:00Z", false), flightTime("2026-01-12T09:05:00Z", false)], ["09:05", "09:05", "10:05", "09:05"], "a time is shown as it was typed: UTC for a UTC entry, UK local otherwise");
 eq(wallTimesToUtcIso("2026-10-25", ["09:00", "09:05", "10:00", "10:10"], [0, 0, 0, 0]),
   ["2026-10-25T09:00:00.000Z", "2026-10-25T09:05:00.000Z", "2026-10-25T10:00:00.000Z", "2026-10-25T10:10:00.000Z"], "morning after clocks went back (GMT)");
 

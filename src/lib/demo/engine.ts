@@ -570,6 +570,7 @@ class Engine {
           o: Math.round(oil * 10) / 10,
           t: [off, up, down, on],
           d: defects,
+          ...(a.p_times_utc === true ? { u: 1 as const } : {}),
         },
       ],
     };

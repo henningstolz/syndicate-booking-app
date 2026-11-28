@@ -15,7 +15,7 @@ where each one is stored.
 | # | System | What it does for Blocktime | Where to log in | Where the secret lives |
 | --- | --- | --- | --- | --- |
 | 1 | **GitHub** (`henningstolz/syndicate-booking-app`) | Holds the code and its history. A push to `main` starts a deploy. | github.com | Your Mac pushes with an SSH key. |
-| 2 | **Vercel** (project `syndicate-booking-app-ukds`) | Builds and hosts the website. Also hosts the DNS for `blocktime.group`. | vercel.com | Environment variables are stored in the project's Settings. |
+| 2 | **Vercel** (project `syndicate-booking-app-ukds`, Pro plan) | Builds and hosts the website. Also hosts the DNS for `blocktime.group`. The server code runs in London (`lhr1`, set in `vercel.json` since 2026-11-28), next to the live database; before that it ran in Washington (`iad1`, the default). | vercel.com | Environment variables are stored in the project's Settings. |
 | 3 | **Supabase** (live project, named `blocktime`, ref `trdtqhkbxssujcwmvham`, London) | The database, sign-in, and the SQL editor where migrations are run. | supabase.com/dashboard | Project keys are under Settings, then API. |
 | 4 | **Resend** (EU region) | Sends email: sign-up confirmations, the notification emails members choose, and mail you send as `hello@`. | resend.com | API keys: one inside Supabase's SMTP settings, one in Gmail's "send as", one in Vercel for notifications. |
 | 5 | **ImprovMX** | Forwards `hello@blocktime.group` and `support@blocktime.group` to your personal inbox. | improvmx.com | Account login only. |

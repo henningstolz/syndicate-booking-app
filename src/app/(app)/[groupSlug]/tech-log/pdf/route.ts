@@ -5,6 +5,7 @@ import { LONDON_TZ, flightTime } from "@/lib/datetime";
 import { formatMonthKey } from "@/lib/flight-times";
 import { buildFlightLogPdf, type PdfRow } from "@/lib/flight-log-pdf";
 import { runningTotals } from "@/lib/flight-totals";
+import { airfieldName } from "@/lib/airfields-server";
 import { fileErrorPage } from "@/lib/file-error-page";
 
 // The monthly flight log as a printable A4 landscape PDF:
@@ -161,6 +162,13 @@ export async function GET(
     printedAt: printedFormat.format(new Date()).replace(" at ", ", "),
     rows,
     hasUtcTimes: all.some((entry) => entry.times_utc && entry.flight_date >= `${month}-01`),
+    // The names of this month's airfields that are in the airfield list, by code.
+    airfields: [...new Set(rows.flatMap((r) => [r.from, r.to]))]
+      .sort()
+      .flatMap((code) => {
+        const name = airfieldName(code);
+        return name ? [`${code} ${name}`] : [];
+      }),
   });
 
   const filename = `${group.aircraft_registration}-flight-log-${month}.pdf`.replace(

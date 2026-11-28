@@ -6,6 +6,7 @@ import { LONDON_TZ, londonDateKey } from "@/lib/datetime";
 import { hoursStatus } from "@/lib/aircraft-status";
 import { formatMonthKey, monthKeysDescending } from "@/lib/flight-times";
 import { FlightEntryCard, type FlightRow } from "./FlightEntryCard";
+import { airfieldName } from "@/lib/airfields-server";
 import { PdfMonthForm } from "./PdfMonthForm";
 import { FlightForm } from "./FlightForm";
 
@@ -259,6 +260,8 @@ export default async function TechLogPage({
                     entry.captain_id ? memberColor(colorIndex).border : "border-zinc-300"
                   }
                   loggedBy={loggedByOther ? memberName(entry.created_by) : null}
+                  fromName={airfieldName(entry.from_place)}
+                  toName={airfieldName(entry.to_place)}
                 />
               );
             })}

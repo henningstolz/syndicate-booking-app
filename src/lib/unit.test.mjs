@@ -28,6 +28,9 @@ import { csvCell, toCsv } from "./export/csv.ts";
 import { buildExportFiles, zipFiles } from "./export/build-export.ts";
 import { fetchAll } from "./export/fetch-all.ts";
 import { planItemChanges } from "./aircraft-items.ts";
+import { searchAirfields, normalize, shortName, nameIndex } from "./airfields.ts";
+import { parseCsv, buildAirfields } from "../../scripts/data/build-airfields.mjs";
+import { readFileSync as readFileForAirfields } from "node:fs";
 import { parseFeedScope, feedEvents, feedCalendarName, feedFileName } from "./calendar-feed.ts";
 import { resolveDowntimeRange, downtimeDayKeys, describePeriod, splitPeriods, periodsToShow, parseDowntimeReason, reasonLabel } from "./downtime.ts";
 import { formatReminderDate, daysBetween, describeReminder, reminderAlerts, planReminderChanges } from "./personal-reminders.ts";
@@ -218,6 +221,15 @@ const sample = (i, o = {}) => ({
 });
 const pdfInput = (rows) => ({ groupName: "G-BBFD Syndicate", registration: "G-BBFD", aircraftType: "PA28R 200-II", monthLabel: "October 2026", printedAt: "6 Oct 2026, 14:05", rows });
 const open = async (rows) => PDFDocument.load(await buildFlightLogPdf(pdfInput(rows)));
+{
+  // The airfield names under the table, and the note about UTC times.
+  const withNames = await PDFDocument.load(await buildFlightLogPdf({ ...pdfInput([sample(1)]), airfields: ["EGLM White Waltham", "LFAT Le Touquet-Côte d'Opale"], hasUtcTimes: true }));
+  eq(withNames.getPageCount(), 1, "the airfield names and the UTC note fit under a short log");
+  const fullPage = Array.from({ length: 19 }, (_, i) => sample(i + 1));
+  const plain = (await open(fullPage)).getPageCount();
+  const manyNames = await PDFDocument.load(await buildFlightLogPdf({ ...pdfInput(fullPage), airfields: Array.from({ length: 400 }, (_, i) => `E${String(i).padStart(3, "0")} Some Long Airfield Name ${i}`) }));
+  eq(manyNames.getPageCount() > plain, true, "a long list of names never overprints the table: it goes on a page of its own when the last one is full");
+}
 const onePage = await open([sample(1)]);
 eq(onePage.getPageCount(), 1, "one flight -> one page");
 eq([Math.round(onePage.getPage(0).getWidth()), Math.round(onePage.getPage(0).getHeight())], [842, 595], "A4 landscape");
@@ -699,6 +711,65 @@ eq([describeDevice("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Apple
   eq([split.current.map((x) => x.id), split.upcoming.map((x) => x.id), split.earlier.map((x) => x.id)], [["now"], ["soon", "later"], ["past"]], "periods are split into on now, coming up and earlier");
   eq(periodsToShow(periods, now).map((x) => x.id), ["now", "soon"], "the dashboard shows what is on now or starts within two weeks, not what is over or far off");
   eq(periodsToShow(periods, now, 100).map((x) => x.id), ["now", "soon", "later"], "...the window can be widened");
+}
+
+// Airfields: the tech log's From / To suggestions and the names shown next to the codes.
+{
+  eq([normalize("Le Touquet-Côte d'Opale"), normalize("  WHITE   Waltham "), normalize("Zürich")], ["le touquet cote d opale", "white waltham", "zurich"], "names are compared without capitals, accents or punctuation");
+  eq([shortName("White Waltham Airfield"), shortName("London Oxford Airport"), shortName("Dublin International Airport"), shortName("Popham Aerodrome"), shortName("Airfield")], ["White Waltham", "London Oxford", "Dublin", "Popham", "Airfield"], "names lose the word Airport / Airfield / Aerodrome, never all of themselves");
+
+  const list = [
+    ["EGLM", "White Waltham Airfield", "Maidenhead, Berkshire", "GB"],
+    ["EGLL", "London Heathrow Airport", "London", "GB"],
+    ["EGTK", "London Oxford Airport", "Kidlington, Oxfordshire", "GB"],
+    ["LFAT", "Le Touquet-Côte d'Opale Airport", "Le Touquet-Paris-Plage", "FR"],
+    ["EGHP", "Popham Airfield", "Winchester, Hampshire", "GB"],
+    ["EGWA", "Whitehall Field", "Waltham Abbey", "GB"],
+  ];
+  const codes = (q) => searchAirfields(list, q).map((a) => a[0]);
+  eq(codes("EGLM"), ["EGLM"], "the exact code finds the airfield");
+  eq(codes("eglm"), ["EGLM"], "...in small letters too");
+  eq(codes("EGL"), ["EGLL", "EGLM"], "the start of a code finds all that begin so");
+  eq(codes("white w"), ["EGLM", "EGWA"], "the start of the name's words: 'white w' is White Waltham first (Whitehall Field in Waltham Abbey only matches by its town, so it comes after)");
+  eq(codes("waltham"), ["EGLM", "EGWA"], "a word of the name first, then a word of the town");
+  eq(codes("touq"), ["LFAT"], "Le Touquet from 'touq'");
+  eq(codes("cote d"), ["LFAT"], "accents do not matter");
+  eq(codes("london"), ["EGLL", "EGTK"], "several airfields, in code order");
+  eq(codes("kidlington"), ["EGTK"], "the town finds the airfield too");
+  eq([codes("e"), codes(""), codes("  ")], [[], [], []], "nothing for fewer than two characters");
+  eq(codes("zzzz"), [], "nothing that does not match");
+  eq(searchAirfields(list, "l", 8).length, 0, "one letter is not enough");
+  eq(searchAirfields([...list, ...list.map((a, i) => [`EGX${String.fromCharCode(65 + i)}`, "Extra London Field", "", "GB"])], "london", 3).length, 3, "at most the number asked for");
+  eq(nameIndex(list).get("LFAT"), "Le Touquet-Côte d'Opale", "names by code, short form");
+
+  // The build script: OurAirports' CSV to the compact list.
+  const csv = [
+    'id,ident,type,name,latitude_deg,longitude_deg,elevation_ft,continent,iso_country,iso_region,municipality,scheduled_service,icao_code,iata_code,gps_code,local_code,home_link,wikipedia_link,keywords',
+    '1,EGLM,small_airport,"White Waltham Airfield",0,0,0,EU,GB,GB-ENG,"Maidenhead, Berkshire",no,EGLM,,EGLM,,,,',
+    '2,GB-0001,small_airport,Farm Strip,0,0,0,EU,GB,GB-ENG,Nowhere,no,,,,,,,',
+    '3,EGXX,heliport,Some Heliport,0,0,0,EU,GB,GB-ENG,X,no,EGXX,,,,,,',
+    '4,KJFK,large_airport,"John F Kennedy International Airport",0,0,0,NA,US,US-NY,New York,yes,KJFK,JFK,KJFK,,,,',
+    '5,LFAT,medium_airport,"Le Touquet-Côte d\'Opale Airport",0,0,0,EU,FR,FR-HDF,"Le Touquet-Paris-Plage",no,LFAT,LTQ,LFAT,,,,',
+    '6,EGCL,closed,Old Field,0,0,0,EU,GB,GB-ENG,Y,no,EGCL,,,,,,',
+    '7,X1,small_airport,"Quoted ""Name"" Field",0,0,0,EU,DE,DE-BY,Town,no,,,EDQQ,,,,',
+  ].join("\n");
+  eq(buildAirfields(parseCsv(csv)), [
+    ["EDQQ", 'Quoted "Name" Field', "Town", "DE"],
+    ["EGLM", "White Waltham Airfield", "Maidenhead, Berkshire", "GB"],
+    ["LFAT", "Le Touquet-Côte d'Opale Airport", "Le Touquet-Paris-Plage", "FR"],
+  ], "only open European airports with a four-letter code, quoted names handled, the code from the GPS code if need be");
+
+  // The list in the app.
+  const data = JSON.parse(readFileForAirfields(new URL("../data/airfields-eu.json", import.meta.url), "utf8"));
+  const publicCopy = readFileForAirfields(new URL("../../public/airfields-eu.json", import.meta.url), "utf8");
+  const real = data.airfields;
+  yes(real.length > 2000 && real.length < 10000, `the airfield list has a sensible size (${real.length})`);
+  yes(real.every((a) => /^[A-Z]{4}$/.test(a[0]) && a[1].length > 0) && new Set(real.map((a) => a[0])).size === real.length, "every airfield has a unique four-letter code and a name");
+  yes(real.every((a, i) => i === 0 || real[i - 1][0] < a[0]), "the list is in code order");
+  eq(JSON.stringify(data), publicCopy, "the server's copy and the phone's copy are the same");
+  eq(["EGLM", "EGTK", "EGKA", "EGHP", "LFAT", "EIDW"].map((c) => shortName(real.find((a) => a[0] === c)?.[1] ?? "?")), ["White Waltham", "London Oxford", "Brighton City", "Popham", "Le Touquet-Côte d'Opale", "Dublin"], "the airfields this group flies to are in it");
+  eq(searchAirfields(real, "white w").map((a) => a[0])[0], "EGLM", "'white w' finds White Waltham in the real list");
+  yes(publicCopy.length < 250_000, `the phone downloads a small file (${Math.round(publicCopy.length / 1024)} KB before compression)`);
 }
 
 console.log(`${count} unit checks passed`);

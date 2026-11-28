@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { AirfieldInput } from "./AirfieldInput";
 import { addFlightEntry, type FlightActionState } from "./flight-actions";
 import {
   flightDurations,
@@ -170,36 +171,23 @@ export function FlightForm({
       </label>
 
       <div className="grid grid-cols-2 gap-3">
-        <label className={labelClass}>
-          From
-          <input
-            type="text"
-            name="from"
-            required
-            maxLength={40}
-            autoCapitalize="characters"
-            autoComplete="off"
-            placeholder="EGLM"
-            value={fields.from}
-            onChange={set("from")}
-            className={`${inputClass} uppercase`}
-          />
-        </label>
-        <label className={labelClass}>
-          To
-          <input
-            type="text"
-            name="to"
-            required
-            maxLength={40}
-            autoCapitalize="characters"
-            autoComplete="off"
-            placeholder="EGLM"
-            value={fields.to}
-            onChange={set("to")}
-            className={`${inputClass} uppercase`}
-          />
-        </label>
+        <AirfieldInput
+          label="From"
+          name="from"
+          value={fields.from}
+          onChange={(value) => setFields((current) => ({ ...current, from: value }))}
+          labelClassName={labelClass}
+          inputClassName={inputClass}
+        />
+        <AirfieldInput
+          label="To"
+          name="to"
+          value={fields.to}
+          onChange={(value) => setFields((current) => ({ ...current, to: value }))}
+          labelClassName={labelClass}
+          inputClassName={inputClass}
+          align="right"
+        />
       </div>
 
       <div className="grid grid-cols-2 gap-3">

@@ -53,6 +53,8 @@ export function FlightEntryCard({
   totals,
   borderClass,
   loggedBy,
+  fromName = null,
+  toName = null,
 }: {
   entry: FlightRow;
   groupSlug: string;
@@ -60,6 +62,9 @@ export function FlightEntryCard({
   totals?: { total: number; toCheck: number | null };
   borderClass: string;
   loggedBy: string | null;
+  // The airfields' names, when the codes are in the airfield list (UK and Europe).
+  fromName?: string | null;
+  toName?: string | null;
 }) {
   const voided = Boolean(entry.voided_at);
   return (
@@ -76,6 +81,11 @@ export function FlightEntryCard({
               {entry.flight_category}
             </span>
           </p>
+          {(fromName || toName) && (
+            <p className="text-xs text-zinc-600">
+              {fromName ?? entry.from_place} → {toName ?? entry.to_place}
+            </p>
+          )}
           <p className="text-xs text-zinc-500">
             {(entry.times_utc ? dayFormatUtc : dayFormat).format(new Date(entry.brakes_off))} · {entry.captain_name}
             {loggedBy && ` · logged by ${loggedBy}`}

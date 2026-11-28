@@ -42,6 +42,8 @@ export type PdfInput = {
   rows: PdfRow[];
   // Some entries' times were typed in UTC: their times end in "Z", and the page says so.
   hasUtcTimes?: boolean;
+  // The airfields in this month's log with their names ("EGLM White Waltham"), printed under the table.
+  airfields?: string[];
 };
 
 // A4 landscape in points (1 pt = 1/72 inch).
@@ -367,6 +369,22 @@ export async function buildFlightLogPdf(input: PdfInput): Promise<Uint8Array> {
     hline(page, tableLeft, tableLeft + USABLE_W, cursor, 0.4);
   }
   closeTable(input.rows.length === 0);
+
+  // Under the table: the names of the airfields used this month (the From and To columns only have room for the
+  // codes). On a page of its own if the last one is full.
+  if (input.airfields && input.airfields.length > 0) {
+    const legend = wrap(safe(`Airfields: ${input.airfields.join(" · ")}`), regular, 7, USABLE_W);
+    if (cursor + 12 + legend.length * 9 > BOTTOM) {
+      page = doc.addPage([PAGE_W, PAGE_H]);
+      pages.push(page);
+      cursor = MARGIN;
+    }
+    let y = cursor + 12;
+    for (const line of legend) {
+      text(page, line, tableLeft, y, { size: 7, color: MUTED });
+      y += 9;
+    }
+  }
 
   // ---------------------------------------------------------------- footers
   const total = pages.length;

@@ -156,6 +156,16 @@ check(availabilityHtml.includes("Availability") && availabilityHtml.includes("An
   check(html.includes("Unavailable"), "the demo's calendar shows the unavailable days");
 }
 
+// Airfields: the list behind the From / To suggestions is a static file (no function runs for it), and the
+// tech log shows the names next to the codes.
+{
+  const list = await fetch(`${BASE}/airfields-eu.json`);
+  const body = list.status === 200 ? await list.json() : null;
+  check(list.status === 200 && Array.isArray(body?.airfields) && body.airfields.some((a) => a[0] === "EGLM" && a[1].startsWith("White Waltham")), "the airfield list is served and has White Waltham");
+  const techLog = await (await fetch(`${BASE}/demo/tech-log`)).text();
+  check(techLog.includes("London Oxford"), "the demo's tech log shows airfield names next to the codes");
+}
+
 // A crawler must not be able to walk the demo's calendar through endless months: dates more than two
 // years from today are sent back to the plain page, and robots.txt asks crawlers to stay out of /demo/.
 for (const [path, back] of [
